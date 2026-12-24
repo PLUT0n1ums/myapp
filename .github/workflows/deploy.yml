@@ -3,7 +3,20 @@ on:
   push:
     branches: [main]
 jobs:
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - name: Secret scan
+        run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.28.0 git /repo --redact -v
+      - name: Build image
+        run: docker build -t myapp:scan .
+      - name: Vulnerability scan
+        run: docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.69.3 image --severity CRITICAL --ignore-unfixed --exit-code 1 myapp:scan
   deploy:
+    needs: security
     runs-on: self-hosted
     steps:
       - uses: actions/checkout@v6
